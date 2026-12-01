@@ -1,0 +1,28 @@
+check,count
+raw_rows,1241
+exact_copies_removed,8
+output_rows,1233
+first_name_clean: empty in source,0
+first_name_clean: unusable -> emptied,0
+last_name_clean: empty in source,0
+last_name_clean: unusable -> emptied,0
+email_clean: empty in source,48
+email_clean: unusable -> emptied,0
+phone_clean: empty in source,30
+phone_clean: unusable -> emptied,243
+birth_date_clean: empty in source,0
+birth_date_clean: unusable -> emptied,0
+signup_date_clean: empty in source,0
+signup_date_clean: unusable -> emptied,0
+address_clean: empty in source,0
+address_clean: unusable -> emptied,0
+city_clean: empty in source,0
+city_clean: unusable -> emptied,0
+postal_code_clean: empty in source,0
+postal_code_clean: unusable -> emptied,0
+country_clean: empty in source,36
+country_clean: unusable -> emptied,0
+marketing_consent_clean: empty in source,0
+marketing_consent_clean: unusable -> emptied,0
+loyalty_tier_clean: empty in source,0
+loyalty_tier_clean: unusable -> emptied,0
