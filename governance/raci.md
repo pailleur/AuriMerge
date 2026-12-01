@@ -1,20 +1,20 @@
-# Matrice RACI — Projet Golden Record (ASA Tech)
+# Matrice RACI - Projet Golden Record (ASA Tech)
 
-- **R (Responsible) :** exécute la tâche.
-- **A (Accountable) :** approuve et porte la responsabilité finale (**un seul A par activité**).
-- **C (Consulted) :** consulté avant décision.
-- **I (Informed) :** informé du résultat.
+- R (Responsible) : realise la tache.
+- A (Accountable) : valide et porte la responsabilite finale (un seul A par ligne).
+- C (Consulted) : donne son avis avant decision.
+- I (Informed) : informe du resultat.
 
-| Activité de gouvernance / pipeline | Adam HAMDI<br>*(Owner & Lead)* | Ayoub TIR<br>*(Steward)* | Selim ABOULEILA<br>*(Custodian)* | Khalil HAOUARI<br>*(Quality & Privacy)* |
+| Activite | Adam HAMDI (Owner & Lead) | Ayoub TIR (Steward) | Selim ABOULEILA (Custodian) | Khalil HAOUARI (Quality & Privacy) |
 | :--- | :---: | :---: | :---: | :---: |
-| Définition de la politique MDM et des seuils (`mdm_policy.md`, `rules.yaml`) | **A / R** | C | C | C |
-| Standardisation et retrait des 8 doublons exacts (`standardise.py`) | I | C | I | **A / R** |
-| Entraînement Splink et génération des candidats (`match.py`, `review_queue.csv`) | I | I | **A / R** | C |
-| Revue humaine des paires ambiguës (`merge_decisions.csv`) | **A** | **R** | I | I |
-| Approbation finale des fusions (`approver` dans `merge_decisions.csv`) | **A / R** | C | I | I |
-| Échantillonnage et étiquetage de vérité terrain (`labelled_pairs.csv`) | I | **A / R** | C | C |
-| Construction du Golden Record, crosswalk et commandes (`build_master.py`) | I | I | **A / R** | I |
-| Mesure Précision / Rappel et rapport qualité (`evaluate.py`, `quality_report.md`) | I | C | I | **A / R** |
-| Classification des données et contrôle zéro PII (`classification_matrix.csv`, `check_no_pii.py`) | C | I | I | **A / R** |
-| Glossaire métier et dictionnaire des sorties (`glossary.md`, `data_dictionary.csv`) | C | **A / R** | I | I |
-| Procédure d'annulation d'une fusion (*Unmerge*) | **A** | **R** | **R** | I |
+| Politique MDM et seuils (`mdm_policy.md`, `rules.yaml`) | A / R | C | C | C |
+| Standardisation et retrait des 8 doublons exacts (`standardise.py`) | I | C | I | A / R |
+| Matching Splink et generation des candidats (`match.py`, `review_queue.csv`) | I | I | A / R | C |
+| Revue humaine des paires ambigues (`merge_decisions.csv`) | A | R | I | I |
+| Approbation finale des fusions (`approver` dans `merge_decisions.csv`) | A / R | C | I | I |
+| Echantillonnage et etiquetage des 100 paires (`labelled_pairs.csv`) | I | A / R | C | C |
+| Construction du Golden Record, crosswalk et commandes (`build_master.py`) | I | I | A / R | I |
+| Calcul Precision / Rappel et rapport qualite (`evaluate.py`, `quality_report.md`) | I | C | I | A / R |
+| Classification des donnees et controle PII (`classification_matrix.csv`, `check_no_pii.py`) | C | I | I | A / R |
+| Glossaire metier et dictionnaire des sorties (`glossary.md`, `data_dictionary.csv`) | C | A / R | I | I |
+| Annulation d'une fusion (Unmerge) | A | R | R | I |
