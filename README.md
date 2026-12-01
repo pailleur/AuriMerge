@@ -1,3 +1,50 @@
+# Golden Record - One Customer, One Truth
+
+Team ASA Tech - Data Governance for Engineers (EFREI Paris, M2 Data Engineering)
+
+## Problem and scope
+
+The raw ShopFast customer table (`data/raw/customers.csv`) has 1,241 rows (1,233 unique accounts after removing 8 exact duplicates), representing around 1,180 real people. Keeping raw accounts as-is creates three issues:
+
+- Duplicate profiles for the same person with formatting or case differences (for example Camille Rousseau on accounts `10423` and `11233` with 9 orders, or Dunja Heß / Hess).
+- Homonyms sharing the same first and last name who are different people and must stay separate (Julien Philippe, Margaret Navarro, Marianne Bruneau).
+- GDPR compliance gaps when marketing opt-out (`marketing_consent = false`) or erasure requests are not applied across all accounts of the same person.
+
+The goal is to build a governed customer master (`customer_master.csv`), map every source account via `crosswalk.csv`, and link all 5,207 orders in `orders_resolved.csv`.
+
+## Architecture and governance
+
+```text
+data/raw/customers.csv (1,241 rows)
+  | 1. Standardisation & exact deduplication (Khalil - Quality & Privacy)
+  v
+data/output/customers_std.csv (1,233 accounts)
+  | 2. Probabilistic matching with Splink + DuckDB (Selim - Custodian)
+  v
+review/review_queue.csv  -> 3. Human review (Ayoub - Steward) & approval (Adam - Owner)
+  |
+  v
+review/merge_decisions.csv + governance/rules.yaml
+  | 4. Golden Record & Crosswalk build (Selim - Custodian)
+  v
+customer_master.csv (~1,180) + crosswalk.csv (1,233) + orders_resolved.csv (5,207)
+```
+
+Governance documents:
+
+- [MDM policy](governance/mdm_policy.md): definitions (`customer` vs `person`), matching thresholds, unmerge procedure, and GDPR rules.
+- [Executable rules](governance/rules.yaml): blocking rules, thresholds (`auto_merge: 0.99`, `review_min: 0.50`), and field survivorship rules.
+- [RACI matrix](governance/raci.md): role responsibilities with one Accountable (`A`) per activity.
+
+## Team
+
+| Member | Role | Main deliverables |
+| :--- | :--- | :--- |
+| Adam HAMDI | Owner & Lead | MDM policy, `rules.yaml`, RACI matrix, merge approvals, project framing & slides |
+| Ayoub TIR | Steward | Business glossary, human review (`merge_decisions.csv`), 100 labelled pairs, data dictionary |
+| Selim ABOULEILA | Custodian | Splink matching (`match.py`), master & crosswalk builder (`build_master.py`), DuckDB/SQL & demo |
+| Khalil HAOUARI | Quality & Privacy | Standardisation (`standardise.py`), precision/recall evaluation (`evaluate.py`), PII check |
+
 ## Run
 
 Use Python 3.11 and Git. Docker and Git LFS are not needed.
@@ -5,7 +52,7 @@ Use Python 3.11 and Git. Docker and Git LFS are not needed.
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/pailleur/AuriMerge.git
+git clone [https://github.com/pailleur/AuriMerge.git](https://github.com/pailleur/AuriMerge.git)
 cd AuriMerge
 git switch SELIM
 python -m venv .venv
@@ -17,7 +64,7 @@ python -m venv .venv
 ### macOS
 
 ```sh
-git clone https://github.com/pailleur/AuriMerge.git
+git clone [https://github.com/pailleur/AuriMerge.git](https://github.com/pailleur/AuriMerge.git)
 cd AuriMerge
 git switch SELIM
 python3.11 -m venv .venv
