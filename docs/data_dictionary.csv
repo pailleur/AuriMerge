@@ -1,0 +1,36 @@
+table,column,meaning,type,format_or_values,example,personal_data_Y_N,classification,survivorship_rule,nullable_Y_N
+customer_master,master_id,id of the golden record (one person),text,M_ + 16 hex characters (hash of the smallest customer_id),M_1933157bfdbb5656,Y,confidential,minimum_id_hash,N
+customer_master,customer_id,smallest customer_id of the group,text,digits,10423,Y,confidential,minimum_customer_id,N
+customer_master,first_name,first name of the person,text,capital first letter,Camille,Y,confidential,display value of the most recent account,Y
+customer_master,last_name,last name of the person,text,capital first letter,Rousseau,Y,confidential,display value of the most recent account,Y
+customer_master,email,email used today by the person,text,lowercase,camille.rousseau@orange.fr,Y,confidential,most recent non empty value,Y
+customer_master,phone,phone used today by the person,text,E.164 (+33...),+33612489327,Y,confidential,most recent non empty value,Y
+customer_master,birth_date,date of birth,date,YYYY-MM-DD,1991-03-08,Y,restricted,same value required (2 different dates = no merge),Y
+customer_master,address,street address,text,cleaned text,14 rue paul bert,Y,confidential,address bundle from the most complete account,Y
+customer_master,city,city,text,cleaned text,lyon,Y,internal,address bundle from the most complete account,Y
+customer_master,postal_code,postal code,text,5 digits for FR,69003,Y,confidential,address bundle from the most complete account,Y
+customer_master,country,country,text,FR / DE / ES / BE,FR,N,internal,address bundle from the most complete account,Y
+customer_master,signup_date,first time the person created an account,date,YYYY-MM-DD,2022-05-17,N,internal,earliest,Y
+customer_master,marketing_consent,can we send marketing emails,text,true / false / empty,true,Y,confidential,false wins (true only if every account says true),Y
+customer_master,loyalty_tier,loyalty level,text,bronze / silver / gold / platinum,gold,N,internal,highest,Y
+customer_master,source_customer_ids,all accounts merged into this person,text,JSON list of customer_id,10423 and 11233,Y,confidential,sorted source ids,N
+customer_master,record_count,number of accounts of the person,integer,1 or more,2,N,internal,count of source accounts,N
+customer_master,review_status,how this record was built,text,single / merged / held_separate,merged,N,internal,from the approved merge decisions,N
+crosswalk,old_id,original customer_id of an account,text,digits,11233,Y,confidential,every account appears exactly once,N
+crosswalk,master_id,golden record the account belongs to,text,M_ + 16 hex characters,M_1933157bfdbb5656,Y,confidential,from customer_master,N
+orders_resolved,order_id,id of the order,text,digits,700061,N,internal,copied from raw orders,N
+orders_resolved,customer_id,original account that placed the order,text,digits,10423,Y,confidential,copied from raw orders,Y
+orders_resolved,order_date,date of the order,date,YYYY-MM-DD,2026-06-24,N,internal,copied from raw orders,Y
+orders_resolved,status,status of the order,text,pending / shipped / delivered / cancelled / returned,delivered,N,internal,copied from raw orders,N
+orders_resolved,channel,sales channel,text,web / mobile_app / marketplace,web,N,internal,copied from raw orders,N
+orders_resolved,shipping_country,delivery country,text,FR / DE / ES / BE,FR,N,internal,copied from raw orders,N
+orders_resolved,total_amount_eur,amount paid,decimal,euros with 2 decimals,343.41,N,confidential,copied from raw orders,N
+orders_resolved,source_record,row number of the order in the raw file,integer,1 or more,61,N,internal,added by build_master (keeps repeated order_id),N
+orders_resolved,master_id,person who placed the order (through the crosswalk),text,M_ + 16 hex characters or empty,M_1933157bfdbb5656,Y,confidential,crosswalk lookup on customer_id,Y
+orders_resolved,link_status,is the order linked to a person,text,matched / unmatched,matched,N,internal,unmatched when the customer_id is unknown (14 orders),N
+field_provenance,master_id,golden record concerned,text,M_ + 16 hex characters,M_1933157bfdbb5656,Y,confidential,from customer_master,N
+field_provenance,field,column of the golden record,text,column name,email,N,internal,one row per column per master,N
+field_provenance,value,value kept in the golden record,text,same as the column,camille.rousseau@orange.fr,Y,confidential,result of the rule,Y
+field_provenance,source_customer_ids,accounts the value comes from,text,JSON list of customer_id,11233,Y,confidential,from the rule,N
+field_provenance,rule,survivorship rule used,text,rule name from rules.yaml,most_recent_non_empty,N,internal,from governance/rules.yaml,N
+field_provenance,reason,why this value was chosen,text,short sentence,Newest known value,N,internal,written by build_master,N
