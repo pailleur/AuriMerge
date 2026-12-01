@@ -1,0 +1,29 @@
+﻿policy_version: 1
+owner: Adam HAMDI
+
+matching:
+  # Une paire est sélectionnée comme candidate si au moins une règle est vraie
+  blocking_rules:
+    - [email_clean]
+    - [phone_clean]
+    - [last_name_clean, birth_date_clean]
+    - [first_name_clean, last_name_clean]
+  thresholds:
+    auto_merge: 0.99         # >= 0.99 : fusion automatique (sauf conflit de date de naissance)
+    review_min: 0.50         # entre 0.50 et 0.99 : revue humaine obligatoire
+  birth_date_conflict: never_auto_merge
+
+approval:
+  reviewer_role: Steward
+  approver_role: Owner & Lead
+
+survivorship:
+  first_name: display_value_of_most_recent_account
+  last_name: display_value_of_most_recent_account
+  email: most_recent_non_empty          # récent = signup_date le plus récent
+  phone: most_recent_non_empty
+  birth_date: same_value_required       # si conflit -> pas de fusion
+  address_bundle: most_complete_row     # address + city + postal_code + country pris ensemble d'un seul compte
+  signup_date: earliest
+  marketing_consent: false_wins         # RGPD : true uniquement si tous les comptes disent true
+  loyalty_tier: highest
