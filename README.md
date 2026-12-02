@@ -123,6 +123,33 @@ inputs above; it does not create approvals to make the checks pass.
 `--failure-case` runs on temporary test data. It checks that a duplicate with a
 birth-date conflict stays separate and a changed column is rejected.
 
+### File execution order
+
+```mermaid
+flowchart LR
+    subgraph P["src/pipeline.py (runs 1 → 2 → 3 → 4 · flags: --from-clean, --match-only)"]
+        direction LR
+        S1["1. src/standardise.py (subprocess · 1,241 → 1,233)"]
+        S2["2. src/match.py (run_matching · 759k → 56 pairs)"]
+        S3["3. src/build_master.py (build + re-score · Master + 5,207 orders)"]
+        S4["4. src/load_duckdb.py (load_database · aurimerge.duckdb)"]
+        S1 --> S2 --> S3 --> S4
+    end
+
+    S5["5. src/demo.py (+ sql/orders_by_master.sql)"]
+    S4 -.-> S5
+
+    SP["src/sample_pairs.py (eval only · 100 pairs)"]
+    SH["src/show_pair.py (CLI inspect 2 IDs)"]
+    MD["review/merge_decisions.csv (human review & holds)"]
+    TS["tests/test_*.py (6 files · independent, run anytime)"]
+
+    S2 -.-> SP
+    S2 -.-> SH
+    S2 -.-> MD
+    MD --> S3
+```
+
 ### Files
 
 - [Raw data](docs/raw_data.md): source files and row counts.
