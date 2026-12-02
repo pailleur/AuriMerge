@@ -155,6 +155,7 @@ flowchart LR
 - [Raw data](docs/raw_data.md): source files and row counts.
 - [Matching](docs/matching.md): clean columns, scores, and review handoff.
 - [Master and orders](docs/master_and_orders.md): field rules and outputs.
+- [Ad-hoc DuckDB queries](docs/duckdb_queries.md): copy-pasteable commands to query `aurimerge.duckdb`.
 - `data/output/aurimerge.duckdb`: local database rebuilt by `src/load_duckdb.py`.
 - `sql/orders_by_master.sql`: count order rows for each master.
 
