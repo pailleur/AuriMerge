@@ -47,6 +47,23 @@ Suggestions use Adam's thresholds. A birth-date conflict suggests keeping the
 pair separate. Even a high score needs a recorded human approval before a merge.
 No customer names or contact values are copied into the queue.
 
+## Saved handoff
+
+Run on 2 December 2026 using the team's `customers_std.csv` and policy version 1:
+
+- 1,233 cleaned accounts.
+- 56 pairs in `data/output/pairs_scored.csv`.
+- The same 56 pairs in `review/review_queue.csv`.
+- No merges or review decisions made by this run.
+
+Regenerate both files with `python src/match.py`. This leaves the source data,
+saved decisions, and labels unchanged.
+
+The current `merge_decisions.csv` is an empty template. For each reviewed pair,
+Ayoub copies `policy_version` and `source_fingerprint` from the new queue, then
+fills in the decision, reason, and reviewer. Adam fills in the approver for merges.
+Keep only completed rows in the decision file; unfinished rows stay in the queue.
+
 ## Review handoff
 
 Ayoub saves reviewed rows in `review/merge_decisions.csv`. Keep these columns:

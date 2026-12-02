@@ -52,7 +52,7 @@ Use Python 3.11 and Git. Docker and Git LFS are not needed.
 ### Windows (PowerShell)
 
 ```powershell
-git clone [https://github.com/pailleur/AuriMerge.git](https://github.com/pailleur/AuriMerge.git)
+git clone https://github.com/pailleur/AuriMerge.git
 cd AuriMerge
 git switch SELIM
 python -m venv .venv
@@ -64,7 +64,7 @@ python -m venv .venv
 ### macOS
 
 ```sh
-git clone [https://github.com/pailleur/AuriMerge.git](https://github.com/pailleur/AuriMerge.git)
+git clone https://github.com/pailleur/AuriMerge.git
 cd AuriMerge
 git switch SELIM
 python3.11 -m venv .venv
@@ -85,6 +85,12 @@ This branch contains Selim's custodian work. The full run also needs:
 
 See the [column and review contracts](docs/matching.md). Missing decisions keep
 all accounts separate. The code never fills in a reviewer or approver.
+
+The saved matching outputs contain 56 pairs from 1,233 cleaned accounts:
+[`review_queue.csv`](review/review_queue.csv) and
+[`pairs_scored.csv`](data/output/pairs_scored.csv).
+The decision file is still an empty template. Complete the human review before
+running the full pipeline. See the [handoff steps](docs/matching.md#saved-handoff).
 
 ```sh
 python src/pipeline.py --match-only
