@@ -100,8 +100,12 @@ class MatchingTests(unittest.TestCase):
         pairs = score_customers(data, self.rules)
         pairs["match_probability"] = 1.0
         queue = make_review_queue(pairs, data, self.rules)
-        self.assertEqual(queue.iloc[0].suggested_action, "merge")
+        self.assertEqual(queue.iloc[0].suggested_action, "auto_merge")
         self.assertEqual(queue.iloc[0].decision, "")
+        pairs["match_probability"] = 0.99
+        self.assertEqual(make_review_queue(pairs, data, self.rules).iloc[0].suggested_action, "review")
+        pairs["match_probability"] = 0.9901
+        self.assertEqual(make_review_queue(pairs, data, self.rules).iloc[0].suggested_action, "auto_merge")
         pairs["birth_date_conflict"] = True
         self.assertEqual(make_review_queue(pairs, data, self.rules).iloc[0].suggested_action, "keep_separate")
 

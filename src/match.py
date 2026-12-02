@@ -205,7 +205,7 @@ def make_review_queue(pairs, customers, rules):
     queue = pairs.sort_values(["match_probability", *ID_COLUMNS], ascending=[False, True, True]).copy()
     thresholds = rules["matching"]["thresholds"]
     queue["suggested_action"] = [
-        "keep_separate" if conflict else "merge" if score >= thresholds["auto_merge"]
+        "keep_separate" if conflict else "auto_merge" if score > thresholds["auto_merge"]
         else "review" if score >= thresholds["review_min"] else "keep_separate"
         for score, conflict in zip(queue.match_probability, queue.birth_date_conflict)
     ]

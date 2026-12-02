@@ -15,7 +15,7 @@ customer_master,marketing_consent,Y,technical,confidential,"Lawful basis for mar
 customer_master,loyalty_tier,Y,demographic,internal,"About an identified person, hints at spending; weak quasi-identifier. (Data dictionary says N: to align)",Analysts; Marketing,None needed
 customer_master,source_customer_ids,Y,identifier,confidential,All accounts of one person: the key to answer an access or erasure request (find EVERY account),Custodian; Steward; DPO,Analysts: count only (record_count)
 customer_master,record_count,N,technical,internal,Number of merged accounts; says nothing about who the person is,All internal roles,None needed
-customer_master,review_status,N,technical,internal,Whether the group was reviewed / approved; governance metadata,All internal roles,None needed
+customer_master,review_status,N,technical,internal,Automatic or manual merge method and separate status; governance metadata,All internal roles,None needed
 crosswalk,old_id,Y,identifier,confidential,Source account id,Custodian; Steward; DPO,Analysts: use master_id
 crosswalk,master_id,Y,identifier,confidential,Pseudonym of the person (see customer_master.master_id),Custodian; Steward; analysts (join key),None needed inside ShopFast
 field_provenance,value,Y,identifier,confidential,"Repeats every personal value of the master (names, emails, phones, birth dates): a second full copy of the identities. Provenance only needs rule + source ids, so this column is a data-minimisation issue and one more place to erase in a DSAR",Custodian; Steward (audit of a merge),Recommendation: drop the column and join to customer_master when needed

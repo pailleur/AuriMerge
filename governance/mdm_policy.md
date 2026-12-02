@@ -1,6 +1,6 @@
 # Politique MDM - Golden Record (ShopFast)
 
-- Version de la politique : 1
+- Policy version: 2
 - Data Owner & Lead : Adam HAMDI
 - Equipe : ASA Tech (T5 - Golden Record: One Customer, One Truth)
 
@@ -11,31 +11,34 @@
 - Doublon : plusieurs comptes appartenant a la meme personne physique (ex. Camille Rousseau avec les comptes `10423` et `11233`, ou la variante Dunja Heß / Hess).
 - Homonyme : deux personnes differentes qui ont le meme prenom et le meme nom mais pas la meme date de naissance, email, telephone ou ville (Julien Philippe, Margaret Navarro, Marianne Bruneau). Un homonyme ne doit jamais etre fusionne.
 
-## 2. Regles de matching et seuils
+## 2. Matching rules and thresholds
 
-Les regles sont definies dans `governance/rules.yaml` :
+The rules are defined in `governance/rules.yaml`:
 
-1. Blocking : une paire est comparee si elle partage au moins un critere fort (email nettoye, telephone nettoye, nom + date de naissance, ou prenom + nom).
-2. Seuils de score (`Splink`) :
-   - `score >= 0.99` : fusion automatique (`auto_merge`), uniquement s'il n'y a pas de conflit sur la date de naissance.
-   - `0.50 <= score < 0.99` : envoye dans `review/review_queue.csv` pour revue humaine.
-   - `score < 0.50` : comptes gardes separes.
-3. Conflit de date de naissance : si deux fiches ont deux dates de naissance connues differentes, la fusion automatique est bloquee (`never_auto_merge`) et la paire passe en revue humaine.
-4. Changement de seuil : toute modification des seuils ou des regles de survivance doit etre validee par le Data Owner avec mise a jour de `policy_version`.
+1. Blocking: compare pairs sharing a clean email, clean phone, last name + birth date, or first name + last name.
+2. Splink score suggestions:
+   - `score > 0.99`: automatic merge, with no review by Ayoub or approval by Adam.
+   - `0.50 <= score <= 0.99`: human review. Exactly 0.99 does not allow an automatic merge.
+   - `score < 0.50`: suggest keeping the accounts separate.
+3. Keep all candidates in `review/review_queue.csv`. Each master build scores the current clean data again; saved scores cannot trigger an automatic merge.
+4. Known birth-date conflicts prevent joins. A `keep_separate` or `unsure` decision also prevents joining that pair, even through other accounts. These holds apply with old or blank review metadata.
+5. The Data Owner owns the thresholds and field rules. Change `policy_version` when these rules change.
 
-## 3. Validation des fusions
+## 3. Automatic and manual merges
 
-- Data Steward (Ayoub TIR) : verifie les paires de `review_queue.csv` dans `customers_std.csv`, choisit `merge`, `keep_separate` ou `unsure` et ajoute une justification dans `review/merge_decisions.csv`.
-- Data Owner & Lead (Adam HAMDI) : relit les decisions et remplit `approver` et `approved_at`.
-- Data Custodian (Selim ABOULEILA) : applique uniquement les fusions `auto_merge` valides et les lignes `merge` qui ont un `approver` renseigne. Le statut `unsure` reste separe tant qu'il n'est pas tranche.
+- Automatic merges use fresh scores above 0.99. They do not need a reviewer or approver, and old or missing human merge metadata does not block them. The program does not write human sign-offs.
+- Data Steward (Ayoub TIR): reviews manual cases and records `merge`, `keep_separate`, or `unsure` with a reason in `review/merge_decisions.csv`.
+- Data Owner & Lead (Adam HAMDI): approves manual merges. The decision must name Ayoub as reviewer and Adam as approver, with a reason, the current policy version, and the current source fingerprint. Record approval dates for the team; the code checks the names and current metadata.
+- Data Custodian (Selim ABOULEILA): applies automatic and valid manual merges, checks group conflicts, and rebuilds the master and order links. Blank decision rows are skipped. Accounts without an allowed merge stay separate.
+- `review_status` distinguishes `auto_merged`, `merged` (manual), and `mixed_merge` groups. Separate accounts use `single` or `held_separate`. Provenance and summary counts show the merge method.
 
-## 4. Annulation d'une fusion (Unmerge)
+## 4. Unmerge
 
-Si une fusion a ete faite par erreur :
+If a merge was wrong:
 
-1. Le Steward passe la ligne concernee a `keep_separate` dans `review/merge_decisions.csv` en precisant la raison, puis le Data Owner valide (`approved_at`).
-2. Le Custodian relance `src/pipeline.py` (`build_master.py`). Le fichier `crosswalk.csv` reattribue un `master_id` propre a chaque compte separe.
-3. Le fichier `orders_resolved.csv` est regenere via le nouveau `crosswalk.csv` pour rattacher les commandes au bon client.
+1. Save `keep_separate` for the pair in `review/merge_decisions.csv`, with a reason. No approval is needed to enforce a hold; `unsure` also blocks a merge.
+2. The Custodian reruns `src/pipeline.py`. The hold prevents a direct join or a join through other accounts, even if the score is above 0.99.
+3. The build creates new groups and updates `crosswalk.csv` and `orders_resolved.csv` to use the current links.
 
 ## 5. Survivance et RGPD
 

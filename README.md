@@ -21,11 +21,11 @@ data/raw/customers.csv (1,241 rows)
 data/output/customers_std.csv (1,233 accounts)
   | 2. Probabilistic matching with Splink + DuckDB (Selim - Custodian)
   v
-review/review_queue.csv  -> 3. Human review (Ayoub - Steward) & approval (Adam - Owner)
+data/output/pairs_scored.csv + review/review_queue.csv
   |
   v
-review/merge_decisions.csv + governance/rules.yaml
-  | 4. Golden Record & Crosswalk build (Selim - Custodian)
+governance/rules.yaml + review/merge_decisions.csv (manual decisions and holds)
+  | 3. Automatic or approved merge & master build (Selim - Custodian)
   v
 customer_master.csv (~1,180) + crosswalk.csv (1,233) + orders_resolved.csv (5,207)
 ```
@@ -35,6 +35,12 @@ Governance documents:
 - [MDM policy](governance/mdm_policy.md): definitions (`customer` vs `person`), matching thresholds, unmerge procedure, and GDPR rules.
 - [Executable rules](governance/rules.yaml): blocking rules, thresholds (`auto_merge: 0.99`, `review_min: 0.50`), and field survivorship rules.
 - [RACI matrix](governance/raci.md): role responsibilities with one Accountable (`A`) per activity.
+
+Policy version 2 merges pairs with a fresh score **above 0.99** without review
+by Ayoub or approval by Adam. A score of exactly 0.99 still needs manual approval.
+Known birth-date conflicts and `keep_separate` or `unsure` decisions block a merge,
+including links through other accounts. Manual merges need Ayoub's review and
+Adam's approval.
 
 ## Team
 
@@ -77,31 +83,36 @@ For the commands below, use the Python path for your system shown above.
 
 ### Team inputs
 
-This branch contains Selim's custodian work. The full run also needs:
+The pipeline uses:
 
 - Khalil's `data/output/customers_std.csv`, made by `src/standardise.py`.
-- Ayoub's `review/merge_decisions.csv`, with Adam's approval for each merge.
+- Optional `review/merge_decisions.csv` for manual merges and decisions to keep pairs separate.
 - Adam's `governance/rules.yaml` (already present).
 
-See the [column and review contracts](docs/matching.md). Missing decisions keep
-all accounts separate. The code never fills in a reviewer or approver.
+See the [column and review contracts](docs/matching.md). Missing decisions allow
+automatic merges above 0.99; other accounts stay separate. The code never fills
+in a reviewer or approver.
 
 The saved matching outputs contain 56 pairs from 1,233 cleaned accounts:
 [`review_queue.csv`](review/review_queue.csv) and
 [`pairs_scored.csv`](data/output/pairs_scored.csv).
-The decision file is still an empty template. Complete the human review before
-running the full pipeline. See the [handoff steps](docs/matching.md#saved-handoff).
+The saved human decisions use policy version 1 and have blank fingerprints.
+They do not gate automatic merges. Refresh the metadata before applying a manual
+merge under version 2. Existing `keep_separate` and `unsure` decisions still apply.
+See the [handoff steps](docs/matching.md#saved-handoff).
 
 ```sh
 python src/pipeline.py --match-only
-# Ayoub reviews review/review_queue.csv and saves merge_decisions.csv.
-# Adam fills the approver column for approved merges.
+# Pairs above 0.99 can merge automatically in the next step.
+# Manual merges need current review metadata and Adam's approval.
 python src/pipeline.py
 python src/demo.py
 ```
 
 The pipeline runs `standardise.py` when it is present, then matching, master
-building, and DuckDB loading. Use `--from-clean` to reuse a prepared clean file.
+building, and DuckDB loading. Each build scores the current clean data again;
+saved score CSVs cannot trigger an automatic merge. Use `--from-clean` to reuse
+a prepared clean file.
 It stops if the clean file is missing or its columns change. Review decisions
 are never overwritten. Matching replaces the queue, so save decisions separately.
 
@@ -109,8 +120,8 @@ The live demo checks account IDs `10423` and `11233` share a master with nine
 orders, and the three reviewed homonym pairs stay separate. It needs the team
 inputs above; it does not create approvals to make the checks pass.
 
-`--failure-case` runs on temporary test data. It checks that a new duplicate
-goes to review, stays separate without approval, and a changed column is rejected.
+`--failure-case` runs on temporary test data. It checks that a duplicate with a
+birth-date conflict stays separate and a changed column is rejected.
 
 ### Files
 
