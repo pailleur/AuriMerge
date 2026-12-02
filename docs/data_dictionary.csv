@@ -15,7 +15,7 @@ customer_master,marketing_consent,can we send marketing emails,text,true / false
 customer_master,loyalty_tier,loyalty level,text,bronze / silver / gold / platinum,gold,N,internal,highest,Y
 customer_master,source_customer_ids,all accounts merged into this person,text,JSON list of customer_id,10423 and 11233,Y,confidential,sorted source ids,N
 customer_master,record_count,number of accounts of the person,integer,1 or more,2,N,internal,count of source accounts,N
-customer_master,review_status,how this record was built,text,single / merged / held_separate,merged,N,internal,from the approved merge decisions,N
+customer_master,review_status,how this record was built,text,single / auto_merged / merged / mixed_merge / held_separate,auto_merged,N,internal,automatic or manual joins and explicit holds,N
 crosswalk,old_id,original customer_id of an account,text,digits,11233,Y,confidential,every account appears exactly once,N
 crosswalk,master_id,golden record the account belongs to,text,M_ + 16 hex characters,M_1933157bfdbb5656,Y,confidential,from customer_master,N
 orders_resolved,order_id,id of the order,text,digits,700061,N,internal,copied from raw orders,N

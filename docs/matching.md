@@ -35,34 +35,42 @@ random seed 42, then training on first-name and last-name blocks. Runs with fewe
 than 50 records use Splink's starting parameters for small tests. Empty training
 blocks are skipped; parameters without training evidence keep their starting
 values. Very dense prior blocks also keep the starting prior when the recall
-assumption cannot be used safely. Scores need human review; they are not a
-measured accuracy result.
+assumption cannot be used safely. Scores are model estimates, not measured accuracy.
 
 Outputs:
 
 - `data/output/pairs_scored.csv`: candidate IDs, scores, and agreement flags.
 - `review/review_queue.csv`: the same evidence, a suggestion, and blank review fields.
 
-Suggestions use Adam's thresholds. A birth-date conflict suggests keeping the
-pair separate. Even a high score needs a recorded human approval before a merge.
-No customer names or contact values are copied into the queue.
+Policy version 2 uses these suggestions:
+
+- `auto_merge`: score **above 0.99**, with no known birth-date conflict.
+- `review`: score from 0.50 to 0.99, including exactly 0.99.
+- `keep_separate`: score below 0.50, or a known birth-date conflict.
+
+All candidate pairs stay in the queue. Automatic merges need neither Ayoub's
+review nor Adam's approval. `build_master.py` scores the current clean data again;
+it never trusts a saved score CSV to approve an automatic merge. A saved
+`keep_separate` or `unsure` decision still blocks the merge, even through other
+accounts. No customer names or contact values are copied into the queue.
 
 ## Saved handoff
 
-Run on 2 December 2026 using the team's `customers_std.csv` and policy version 1:
+The matching outputs use the team's `customers_std.csv`:
 
 - 1,233 cleaned accounts.
 - 56 pairs in `data/output/pairs_scored.csv`.
 - The same 56 pairs in `review/review_queue.csv`.
-- No merges or review decisions made by this run.
+- Matching only writes scores and a queue; it does not merge accounts.
 
 Regenerate both files with `python src/match.py`. This leaves the source data,
 saved decisions, and labels unchanged.
 
-The current `merge_decisions.csv` is an empty template. For each reviewed pair,
-Ayoub copies `policy_version` and `source_fingerprint` from the new queue, then
-fills in the decision, reason, and reviewer. Adam fills in the approver for merges.
-Keep only completed rows in the decision file; unfinished rows stay in the queue.
+The saved decision file has 53 `merge` and 3 `keep_separate` rows. It still uses
+policy version 1 and has blank fingerprints. These old merge details do not gate
+automatic merges. For a manual merge, Ayoub must review the current pair and copy
+`policy_version` and `source_fingerprint` from the new queue. Adam then approves it.
+Existing `keep_separate` and `unsure` rows remain active, even with old metadata.
 
 ## Review handoff
 
@@ -78,13 +86,17 @@ It can be copied with all its columns; extra evidence columns are allowed.
 - `decision`: `merge`, `keep_separate`, or `unsure`.
 - `reason`: a short reason using IDs and field names, without personal values.
 - `reviewer`: `Ayoub TIR`.
-- `approver`: `Adam HAMDI` for each merge; blank for other decisions.
+- `approver`: `Adam HAMDI` for a manual merge; not required for automatic merges or holds.
 
-Only save completed decisions. Keep unfinished rows in the queue. Names are
-checked without case sensitivity. These fields record the team's sign-off;
-the program cannot verify who typed them. Do not fill them for someone else.
+Rows with a blank decision are pending and skipped. A manual merge needs a reason,
+the current policy version and fingerprint, Ayoub as reviewer, and Adam as approver.
+An incomplete manual `merge` row stops the build.
+Names are checked without case sensitivity. These fields record the team's sign-off;
+the program cannot verify who typed them. Automatic merges do not create sign-offs.
 
-The fingerprint ties the decision to the exact cleaned pair. Changed source
-values or a changed policy version require a new review. Repeated decisions,
-unknown IDs, conflicting dates, or a merge that joins a pair held separate stop
-the build. An `unsure` pair stays separate too.
+The fingerprint ties a manual merge decision to the exact cleaned pair. Changed
+source values or a changed policy version require a new review for that manual
+merge. Automatic merges use fresh scores and do not depend on old or missing
+merge approval metadata. Known birth-date conflicts prevent a merge. Explicit
+`keep_separate` and `unsure` decisions always keep their two accounts apart,
+including when other pairs would link them into the same group.

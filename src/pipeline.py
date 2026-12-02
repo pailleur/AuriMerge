@@ -1,4 +1,4 @@
-"""Run the custodian stages using the team's cleaned data and decisions."""
+"""Run matching, automatic and reviewed merges, and database loading."""
 
 import argparse
 import hashlib
@@ -28,7 +28,7 @@ def run_pipeline(root, from_clean=False, match_only=False):
         summary["master"] = build(root)
         summary["database"] = load_database(root)
         print(f"Master records: {summary['master']['master_customers']}; "
-              f"approved groups: {summary['master']['merged_groups']}.")
+              f"merged groups: {summary['master']['merged_groups']}.")
         print(f"Orders kept: {summary['master']['orders']}; "
               f"unmatched: {summary['master']['unmatched_orders']}.")
     if any(hashlib.sha256(path.read_bytes()).hexdigest() != before[path] for path in raw_files):

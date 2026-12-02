@@ -6,6 +6,9 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
@@ -38,11 +41,16 @@ def decision(left, right, action="merge", **changes):
     row = {
         "customer_id_l": left["customer_id"], "customer_id_r": right["customer_id"],
         "decision": action, "reason": "Test fixture.", "reviewer": "Ayoub TIR",
-        "approver": "Adam HAMDI" if action == "merge" else "", "policy_version": "1",
+        "approver": "Adam HAMDI" if action == "merge" else "",
+        "policy_version": str(load_rules(ROOT)["policy_version"]),
         "source_fingerprint": source_fingerprint([left, right]),
     }
     row.update(changes)
     return row
+
+
+def pair_scores(*pairs):
+    return pd.DataFrame(pairs, columns=["customer_id_l", "customer_id_r", "match_probability"])
 
 
 class MasterTests(unittest.TestCase):
@@ -54,6 +62,9 @@ class MasterTests(unittest.TestCase):
         shutil.copyfile(ROOT / "governance/rules.yaml", self.root / "governance/rules.yaml")
         self.rules = load_rules(self.root)
         self.records = [customer("a"), customer("b", signup_date_clean="2021-01-01")]
+        scorer = patch("build_master.score_customers", return_value=pair_scores(("a", "b", 0.9)))
+        self.scorer = scorer.start()
+        self.addCleanup(scorer.stop)
 
     def prepare(self, records=None, decisions=None, orders=None):
         records = self.records if records is None else records
@@ -72,6 +83,135 @@ class MasterTests(unittest.TestCase):
         self.assertEqual(summary["merged_groups"], 0)
         _, rows = read_csv(self.root / "data/output/crosswalk.csv")
         self.assertEqual(len({row["master_id"] for row in rows}), 2)
+
+    def test_automatic_threshold_is_strict(self):
+        for probability, expected_count in ((0.9899, 2), (0.99, 2), (0.9901, 1)):
+            with self.subTest(probability=probability):
+                groups = reviewed_groups(self.records, [], self.rules,
+                                         scores=pair_scores(("a", "b", probability)))
+                self.assertEqual(len(groups), expected_count)
+                if expected_count == 1:
+                    self.assertEqual(groups[0][1], "auto_merged")
+
+    def test_automatic_merge_needs_no_decision_file(self):
+        self.prepare()
+        self.scorer.return_value = pair_scores(("a", "b", 0.9901))
+        summary = build(self.root)
+        self.assertEqual(summary["master_customers"], 1)
+        self.assertEqual(summary["automatic_groups"], 1)
+        self.assertEqual(summary["human_groups"], 0)
+        _, masters = read_csv(self.root / "data/output/customer_master.csv")
+        self.assertEqual(masters[0]["review_status"], "auto_merged")
+        _, audit = read_csv(self.root / "data/output/field_provenance.csv")
+        review_entry = next(row for row in audit if row["field"] == "review_status")
+        self.assertEqual(review_entry["value"], "auto_merged")
+        self.assertIn("automatic threshold", review_entry["reason"])
+
+    def test_blank_review_template_does_not_block_safe_automatic_merge(self):
+        pending = decision(*self.records, action="", reason="", reviewer="", approver="",
+                           source_fingerprint="", policy_version="")
+        self.prepare(decisions=[pending])
+        self.scorer.return_value = pair_scores(("a", "b", 0.999))
+        summary = build(self.root)
+        self.assertEqual(summary["automatic_groups"], 1)
+
+    def test_legacy_merge_fields_are_not_used_as_automatic_approval(self):
+        old = decision(*self.records, reason="", reviewer="", approver="",
+                       source_fingerprint="", policy_version="0")
+        groups = reviewed_groups(self.records, [old], self.rules,
+                                 scores=pair_scores(("a", "b", 0.999)))
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0][1], "auto_merged")
+
+    def test_old_separate_or_unsure_decisions_still_veto_automatic_merge(self):
+        for action in ("keep_separate", "unsure"):
+            veto = decision(*self.records, action=action, reason="", reviewer="", approver="",
+                            source_fingerprint="", policy_version="0")
+            with self.subTest(action=action):
+                groups = reviewed_groups(self.records, [veto], self.rules,
+                                         scores=pair_scores(("a", "b", 0.999)))
+                self.assertEqual(len(groups), 2)
+                self.assertTrue(all(status == "held_separate" for _, status in groups))
+
+    def test_automatic_chain_cannot_bypass_veto(self):
+        records = [customer("a"), customer("b"), customer("c")]
+        veto = decision(records[0], records[2], action="keep_separate", source_fingerprint="", policy_version="0")
+        scores = pair_scores(("b", "c", 0.998), ("a", "c", 0.997), ("a", "b", 0.999))
+        first = reviewed_groups(records, [veto], self.rules, scores=scores)
+        second = reviewed_groups(list(reversed(records)), [veto], self.rules, scores=scores.iloc[::-1])
+        self.assertEqual(first, second)
+        self.assertEqual([[row["customer_id"] for row in group] for group, _ in first], [["a", "b"], ["c"]])
+        self.assertEqual(first[0][1], "auto_merged")
+
+    def test_automatic_birth_conflict_skips_edge_instead_of_joining(self):
+        records = [customer("a"), customer("b", birth_date_clean="1991-01-01")]
+        groups = reviewed_groups(records, [], self.rules, scores=pair_scores(("a", "b", 0.999)))
+        self.assertEqual(len(groups), 2)
+
+    def test_automatic_birth_conflict_through_blank_bridge_is_blocked(self):
+        records = [customer("a"), customer("b", birth_date_clean=""),
+                   customer("c", birth_date_clean="1991-01-01")]
+        scores = pair_scores(("b", "c", 0.998), ("a", "b", 0.999))
+        groups = reviewed_groups(records, [], self.rules, scores=scores)
+        self.assertEqual([[row["customer_id"] for row in group] for group, _ in groups], [["a", "b"], ["c"]])
+
+    def test_manual_pairs_are_applied_before_automatic_pairs(self):
+        records = [customer("a"), customer("b", birth_date_clean=""),
+                   customer("c", birth_date_clean="1991-01-01")]
+        decisions = [decision(records[1], records[2])]
+        scores = pair_scores(("a", "b", 0.999), ("b", "c", 0.9))
+        groups = reviewed_groups(records, decisions, self.rules, scores=scores)
+        self.assertEqual([[row["customer_id"] for row in group] for group, _ in groups], [["a"], ["b", "c"]])
+        self.assertEqual(groups[1][1], "merged")
+
+    def test_manual_and_automatic_edges_record_mixed_method(self):
+        records = [customer("a"), customer("b"), customer("c")]
+        groups = reviewed_groups(records, [decision(records[0], records[1])], self.rules,
+                                 scores=pair_scores(("a", "b", 0.9), ("b", "c", 0.999)))
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(groups[0][1], "mixed_merge")
+
+    def test_invalid_probability_is_rejected(self):
+        for probability in (-0.1, 1.1, float("nan"), float("inf")):
+            with self.subTest(probability=probability), self.assertRaisesRegex(ValueError, "valid probability"):
+                reviewed_groups(self.records, [], self.rules, scores=pair_scores(("a", "b", probability)))
+
+    def test_bad_decisions_are_not_hidden_by_automatic_scores(self):
+        high_scores = pair_scores(("a", "b", 0.999))
+        invalid = [
+            [decision(*self.records, action="unknown")],
+            [decision(*self.records, action="", customer_id_r="missing")],
+            [decision(*self.records, action=""), decision(*reversed(self.records), action="")],
+        ]
+        for decisions in invalid:
+            with self.subTest(decisions=decisions), self.assertRaises(ValueError):
+                reviewed_groups(self.records, decisions, self.rules, scores=high_scores)
+
+    def test_score_at_threshold_still_needs_current_human_approval(self):
+        at_threshold = pair_scores(("a", "b", 0.99))
+        for changes in ({"approver": ""}, {"source_fingerprint": ""}, {"policy_version": "0"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                reviewed_groups(self.records, [decision(*self.records, **changes)], self.rules,
+                                 scores=at_threshold)
+        groups = reviewed_groups(self.records, [decision(*self.records)], self.rules, scores=at_threshold)
+        self.assertEqual(groups[0][1], "merged")
+
+    def test_build_uses_current_records_instead_of_saved_scores(self):
+        self.prepare()
+        pair_scores(("a", "b", 0.999)).to_csv(self.root / "data/output/pairs_scored.csv", index=False)
+
+        def score_current(customers, rules):
+            probability = 0.999 if customers.email_clean.nunique() == 1 else 0.1
+            return pair_scores(("a", "b", probability))
+
+        self.scorer.side_effect = score_current
+        self.assertEqual(build(self.root)["automatic_groups"], 1)
+        self.records[1]["email_clean"] = "changed@example.invalid"
+        self.prepare()
+        self.assertEqual(build(self.root)["master_customers"], 2)
+        self.assertEqual(self.scorer.call_count, 2)
+        scored_customers = self.scorer.call_args.args[0]
+        self.assertEqual(scored_customers.set_index("customer_id").loc["b", "email_clean"], "changed@example.invalid")
 
     def test_approved_merge_keeps_all_orders_and_unmatched_rows(self):
         order = dict.fromkeys(ORDER_FIELDS, "")

@@ -10,7 +10,7 @@ import unittest
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from build_master import ORDER_FIELDS
+from build_master import DECISION_FIELDS, ORDER_FIELDS, write_csv
 from demo import failure_customers
 from pipeline import run_pipeline
 
@@ -18,6 +18,41 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class PipelineTests(unittest.TestCase):
+    def test_auto_merge_and_later_veto_keep_all_orders(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for folder in ("data/raw", "data/output", "governance", "review"):
+                (root / folder).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / "governance/rules.yaml", root / "governance/rules.yaml")
+            customers = failure_customers()
+            duplicate = customers.iloc[0].copy()
+            duplicate["customer_id"] = "90005"
+            customers = pd.concat([customers, duplicate.to_frame().T], ignore_index=True)
+            customers.to_csv(root / "data/output/customers_std.csv", index=False)
+            customers.to_csv(root / "data/raw/customers.csv", index=False)
+            orders = []
+            for customer_id in ["90001"] * 4 + ["90005"] * 5:
+                row = dict.fromkeys(ORDER_FIELDS, "")
+                row.update(order_id="repeated", customer_id=customer_id)
+                orders.append(row)
+            write_csv(root / "data/raw/orders.csv", ORDER_FIELDS, orders)
+            summary = run_pipeline(root, from_clean=True)
+            self.assertEqual(summary["master"]["master_customers"], 4)
+            self.assertEqual(summary["master"]["merged_groups"], 1)
+            self.assertFalse((root / "review/merge_decisions.csv").exists())
+            resolved = pd.read_csv(root / "data/output/orders_resolved.csv", dtype=str)
+            self.assertEqual(len(resolved), 9)
+            self.assertEqual(resolved.master_id.nunique(), 1)
+            veto = dict.fromkeys(DECISION_FIELDS, "")
+            veto.update(customer_id_l="90001", customer_id_r="90005", decision="keep_separate")
+            write_csv(root / "review/merge_decisions.csv", DECISION_FIELDS, [veto])
+            summary = run_pipeline(root, from_clean=True)
+            self.assertEqual(summary["master"]["master_customers"], 5)
+            self.assertEqual(summary["master"]["merged_groups"], 0)
+            resolved = pd.read_csv(root / "data/output/orders_resolved.csv", dtype=str)
+            self.assertEqual(len(resolved), 9)
+            self.assertEqual(resolved.master_id.nunique(), 2)
+
     def test_clean_run_is_repeatable_and_keeps_source_rows(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

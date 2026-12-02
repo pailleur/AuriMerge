@@ -1,4 +1,4 @@
-"""Check the live example and show why an unreviewed duplicate stays separate."""
+"""Check the live example and show automatic merges and blocked birth-date conflicts."""
 
 import argparse
 import csv
@@ -26,7 +26,8 @@ def check_current_inputs(root, db, decisions):
     if rules["survivorship"] != STRATEGIES:
         raise ValueError("The demo does not support these survivorship rules.")
     customers = read_customers(root / "data/output/customers_std.csv")
-    groups = reviewed_groups(customers.to_dict("records"), decisions.to_dict("records"), rules)
+    scores = score_customers(customers, rules)
+    groups = reviewed_groups(customers.to_dict("records"), decisions.to_dict("records"), rules, scores=scores)
     expected_masters, expected_crosswalk = [], []
     for members, status in groups:
         master, _ = survive(members, status, rules["survivorship"])
@@ -78,7 +79,7 @@ def run_live_demo(root):
         if not all(key in mapping for key in ("10423", "11233")):
             raise ValueError("The live example IDs are missing from the crosswalk.")
         if mapping["10423"] != mapping["11233"]:
-            raise ValueError("The example pair still needs an approved merge and a fresh build.")
+            raise ValueError("The example pair is not merged. Check its score, decisions, and latest build.")
         counts = dict(db.execute((root / "sql/orders_by_master.sql").read_text(encoding="utf-8")).fetchall())
         order_count = counts.get(mapping["10423"], 0)
         if order_count != 9:
@@ -111,6 +112,7 @@ def run_failure_demo(root):
     customers = failure_customers()
     incoming = customers.iloc[0].copy()
     incoming["customer_id"] = "90005"
+    incoming["birth_date_clean"] = "1999-01-01"
     customers = validate_customers(pd.concat([customers, incoming.to_frame().T], ignore_index=True))
     pairs = score_customers(customers, rules)
     queue = make_review_queue(pairs, customers, rules)
@@ -118,8 +120,9 @@ def run_failure_demo(root):
         queue.customer_id_l.isin(["90001", "90005"])
         & queue.customer_id_r.isin(["90001", "90005"])
     ]
-    if len(new_pair) != 1 or new_pair.iloc[0]["decision"]:
-        raise ValueError("The new duplicate must enter review without a decision.")
+    if (len(new_pair) != 1 or new_pair.iloc[0]["decision"]
+            or not new_pair.iloc[0]["birth_date_conflict"]):
+        raise ValueError("The conflicting duplicate must enter review without a merge decision.")
     schema_checks = 0
     changed_inputs = [customers.assign(unexpected_column=""), customers.drop(columns=["email_clean"])]
     for changed in changed_inputs:
@@ -143,10 +146,10 @@ def run_failure_demo(root):
         crosswalk = read_table(demo_root / "data/output/crosswalk.csv")
         mapping = dict(zip(crosswalk.old_id, crosswalk.master_id))
         if mapping["90001"] == mapping["90005"]:
-            raise ValueError("An unreviewed duplicate was merged.")
+            raise ValueError("A duplicate with conflicting birth dates was merged.")
         if hashlib.sha256(source.read_bytes()).hexdigest() != source_hash:
             raise ValueError("The master build changed its input.")
-    return {"new_pairs_for_review": len(new_pair), "unapproved_merges": 0, "schema_changes_rejected": schema_checks}
+    return {"new_pairs_for_review": len(new_pair), "conflicting_merges": 0, "schema_changes_rejected": schema_checks}
 
 
 def main():
@@ -157,8 +160,8 @@ def main():
     try:
         if args.failure_case:
             result = run_failure_demo(root)
-            print(f"New duplicate pairs awaiting review: {result['new_pairs_for_review']}.")
-            print("Unapproved merges: 0. Added and missing columns: rejected.")
+            print(f"New conflicting pairs awaiting review: {result['new_pairs_for_review']}.")
+            print("Merges with conflicting birth dates: 0. Added and missing columns: rejected.")
         else:
             result = run_live_demo(root)
             print(f"IDs 10423 and 11233: one master, {result['example_orders']} order rows.")

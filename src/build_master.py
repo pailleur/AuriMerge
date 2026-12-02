@@ -1,11 +1,12 @@
-"""Apply reviewed merges, choose master values, and keep every order row."""
+"""Apply safe automatic or reviewed merges, and keep every order row."""
 
 import csv
 import hashlib
 import json
+import math
 from pathlib import Path
 
-from match import load_rules, pair_id, read_customers, source_fingerprint
+from match import load_rules, pair_id, read_customers, score_customers, source_fingerprint
 
 
 ADDRESS_FIELDS = ["address", "city", "postal_code", "country"]
@@ -63,18 +64,56 @@ def json_ids(ids):
     return json.dumps(sorted(ids), ensure_ascii=False, separators=(",", ":"))
 
 
-def reviewed_groups(records, decisions, rules):
-    """Join approved pairs only after checking the whole connected group."""
+def reviewed_groups(records, decisions, rules, scores=None):
+    """Apply reviewed pairs first, then safe pairs above the automatic threshold."""
     lookup = {row["customer_id"]: row for row in records}
     if len(lookup) != len(records) or any(not key.strip() for key in lookup):
         raise ValueError("Customer IDs must be unique and nonblank.")
     parents = {key: key for key in lookup}
+    members = {key: {key} for key in lookup}
+    methods = {key: set() for key in lookup}
 
     def find(key):
         while parents[key] != key:
             parents[key] = parents[parents[key]]
             key = parents[key]
         return key
+
+    def join(left, right, method):
+        left, right = find(left), find(right)
+        if left == right:
+            return
+        first, second = sorted((left, right))
+        parents[second] = first
+        members[first].update(members.pop(second))
+        methods[first].update(methods.pop(second))
+        methods[first].add(method)
+
+    def birth_conflict(ids):
+        return len({lookup[key]["birth_date_clean"] for key in ids if lookup[key]["birth_date_clean"]}) > 1
+
+    threshold = rules["matching"]["thresholds"]["auto_merge"]
+    automatic = {}
+    if scores is not None:
+        if not {"customer_id_l", "customer_id_r", "match_probability"} <= set(scores.columns):
+            raise ValueError("Pair scores are missing required columns.")
+        scored_pairs = set()
+        for row in scores.to_dict("records"):
+            ids = tuple(sorted((row["customer_id_l"], row["customer_id_r"])))
+            if ids[0] == ids[1] or not set(ids) <= lookup.keys():
+                raise ValueError("A scored pair needs two different known customer IDs.")
+            key = pair_id(*ids)
+            if key in scored_pairs:
+                raise ValueError("A pair has more than one score.")
+            scored_pairs.add(key)
+            try:
+                probability = float(row["match_probability"])
+            except (TypeError, ValueError):
+                raise ValueError("A pair score is not a valid probability.") from None
+            if not math.isfinite(probability) or not 0 <= probability <= 1:
+                raise ValueError("A pair score is not a valid probability.")
+            if probability > threshold:
+                automatic[key] = (probability, *ids)
 
     seen, separate, reviewed = set(), [], set()
     for decision in decisions:
@@ -87,6 +126,19 @@ def reviewed_groups(records, decisions, rules):
         if decision.get("pair_id", key) != key:
             raise ValueError("A decision has the wrong pair ID.")
         seen.add(key)
+        action = decision["decision"].strip()
+        if action not in {"", "merge", "keep_separate", "unsure"}:
+            raise ValueError("A decision must be blank, merge, keep_separate, or unsure.")
+        if not action:
+            continue
+        reviewed.update(ids)
+        if action in {"keep_separate", "unsure"}:
+            # Old restrictions still protect a pair when its source or policy changes.
+            separate.append(frozenset(ids))
+            continue
+        if key in automatic:
+            # This pair follows the automatic rule, without claiming human approval.
+            continue
         if decision["policy_version"] != str(rules["policy_version"]):
             raise ValueError("A decision uses a different policy version.")
         if decision["source_fingerprint"] != source_fingerprint([lookup[item] for item in ids]):
@@ -95,33 +147,39 @@ def reviewed_groups(records, decisions, rules):
             raise ValueError("Every decision needs a reason.")
         if decision["reviewer"].strip().casefold() != "ayoub tir":
             raise ValueError("Every decision needs the assigned steward as reviewer.")
-        action = decision["decision"]
-        if action not in {"merge", "keep_separate", "unsure"}:
-            raise ValueError("A decision must be merge, keep_separate, or unsure.")
-        reviewed.update(ids)
-        if action == "merge":
-            if decision["approver"].strip().casefold() != "adam hamdi":
-                raise ValueError("A merge needs the assigned owner as approver.")
-            left, right = find(ids[0]), find(ids[1])
-            parents[max(left, right)] = min(left, right)
-        else:
-            separate.append(ids)
+        if decision["approver"].strip().casefold() != "adam hamdi":
+            raise ValueError("A merge needs the assigned owner as approver.")
+        join(*ids, "human")
 
-    for left, right in separate:
+    for pair in separate:
+        left, right = pair
         if find(left) == find(right):
             raise ValueError("Approved pairs would join a pair held separate or unsure.")
+    if any(birth_conflict(ids) for ids in members.values()):
+        raise ValueError("An approved group contains conflicting birth dates.")
+
+    for _, left, right in sorted(automatic.values(), key=lambda item: (-item[0], item[1], item[2])):
+        left_root, right_root = find(left), find(right)
+        if left_root == right_root:
+            continue
+        combined = members[left_root] | members[right_root]
+        if birth_conflict(combined) or any(pair <= combined for pair in separate):
+            reviewed.update((left, right))
+            continue
+        join(left, right, "automatic")
+
     groups = {}
     for key in sorted(lookup):
         groups.setdefault(find(key), []).append(lookup[key])
     result = []
-    for members in groups.values():
-        known_dates = {row["birth_date_clean"] for row in members if row["birth_date_clean"]}
-        if len(known_dates) > 1:
-            raise ValueError("An approved group contains conflicting birth dates.")
-        status = "merged" if len(members) > 1 else (
-            "held_separate" if members[0]["customer_id"] in reviewed else "single"
-        )
-        result.append((members, status))
+    for key, group in groups.items():
+        if len(group) > 1:
+            status = "mixed_merge" if len(methods[key]) > 1 else (
+                "auto_merged" if "automatic" in methods[key] else "merged"
+            )
+        else:
+            status = "held_separate" if group[0]["customer_id"] in reviewed else "single"
+        result.append((group, status))
     return result
 
 
@@ -180,7 +238,14 @@ def survive(members, status, policy):
          policy["loyalty_tier"], "Highest known tier: bronze, silver, gold, platinum.")
     save("source_customer_ids", json_ids(ids), ids, "sorted_source_ids", "All source IDs in this group.")
     save("record_count", str(len(ids)), ids, "source_count", "Number of source accounts.")
-    save("review_status", status, ids, "recorded_decisions", "Only approved pairs join accounts.")
+    status_reasons = {
+        "auto_merged": "Joined by scores above the automatic threshold, with safety checks.",
+        "merged": "Joined by current human reviews and approvals.",
+        "mixed_merge": "Joined by both current human approvals and safe automatic matches.",
+        "held_separate": "A review decision or safety check keeps this account separate.",
+        "single": "No merge rule joined this account.",
+    }
+    save("review_status", status, ids, "merge_method", status_reasons[status])
     return master, provenance
 
 
@@ -192,7 +257,8 @@ def build(root):
         raise ValueError("The master builder does not support these survivorship rules.")
     if rules.get("approval") != {"reviewer_role": "Steward", "approver_role": "Owner & Lead"}:
         raise ValueError("The master builder does not support these approval roles.")
-    records = read_customers(root / "data/output/customers_std.csv").to_dict("records")
+    customers = read_customers(root / "data/output/customers_std.csv")
+    records = customers.to_dict("records")
     for row in records:
         if row["loyalty_tier_clean"] not in TIERS:
             raise ValueError("A clean loyalty tier is not supported.")
@@ -204,7 +270,9 @@ def build(root):
         columns, decisions = read_csv(decisions_path)
         if not set(DECISION_FIELDS) <= set(columns):
             raise ValueError("The decision file is missing required columns.")
-    groups = reviewed_groups(records, decisions, rules)
+    # Saved scores can be stale. Always score the current input and current rules.
+    scores = score_customers(customers, rules)
+    groups = reviewed_groups(records, decisions, rules, scores=scores)
     masters, crosswalk, provenance = [], [], []
     for members, status in groups:
         master, audit = survive(members, status, policy)
@@ -234,7 +302,10 @@ def build(root):
               sorted(provenance, key=lambda row: (row["master_id"], row["field"])))
     summary = {
         "source_customers": len(records), "master_customers": len(masters),
-        "merged_groups": sum(row["review_status"] == "merged" for row in masters),
+        "merged_groups": sum(row["review_status"] in {"merged", "auto_merged", "mixed_merge"} for row in masters),
+        "automatic_groups": sum(row["review_status"] == "auto_merged" for row in masters),
+        "human_groups": sum(row["review_status"] == "merged" for row in masters),
+        "mixed_groups": sum(row["review_status"] == "mixed_merge" for row in masters),
         "held_separate_customers": sum(row["review_status"] == "held_separate" for row in masters),
         "crosswalk_rows": len(crosswalk), "orders": len(orders), "unmatched_orders": len(unmatched),
         "provenance_rows": len(provenance), "decisions": len(decisions),
@@ -249,7 +320,8 @@ def main():
     except Exception as error:
         raise SystemExit(f"Master build failed ({type(error).__name__}). Check inputs, decisions, and rules.") from None
     print(f"Customer records: {summary['source_customers']} -> {summary['master_customers']} masters")
-    print(f"Approved merge groups: {summary['merged_groups']}")
+    print(f"Merged groups: {summary['merged_groups']}; automatic: {summary['automatic_groups']}; "
+          f"human: {summary['human_groups']}; mixed: {summary['mixed_groups']}")
     print(f"Orders kept: {summary['orders']}; unmatched: {summary['unmatched_orders']}")
 
 

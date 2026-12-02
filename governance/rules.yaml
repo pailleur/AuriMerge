@@ -1,4 +1,4 @@
-﻿policy_version: 1
+policy_version: 2
 owner: Adam HAMDI
 
 matching:
@@ -9,8 +9,8 @@ matching:
     - [last_name_clean, birth_date_clean]
     - [first_name_clean, last_name_clean]
   thresholds:
-    auto_merge: 0.99         # >= 0.99 : fusion automatique (sauf conflit de date de naissance)
-    review_min: 0.50         # entre 0.50 et 0.99 : revue humaine obligatoire
+    auto_merge: 0.99         # Strictly above: automatic merge, subject to conflict checks.
+    review_min: 0.50         # From 0.50 through 0.99: human review.
   birth_date_conflict: never_auto_merge
 
 approval:
