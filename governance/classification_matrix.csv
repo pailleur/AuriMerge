@@ -1,0 +1,22 @@
+table,column,personal_data_Y_N,category_identifier_contact_demographic_financial_technical,classification_public_internal_confidential_restricted,why,who_may_see_it_in_clear,masking_rule_for_others
+customer_master,master_id,Y,identifier,confidential,"Pseudonym of one person: 'M_' + SHA-256 of the smallest customer_id, unsalted, so anyone with the id list can recompute it (pseudonymised, not anonymous)",Custodian; Steward; Owner; analysts (as a join key),None needed inside ShopFast; never published outside
+customer_master,customer_id,Y,identifier,confidential,Smallest source account id of the person; links to orders and payments,Custodian; Steward; Support,Analysts: master_id only
+customer_master,first_name,Y,identifier,confidential,Directly identifies the person with last_name,Steward (review); Support; Marketing (consented customers only),Analysts: first initial (C.)
+customer_master,last_name,Y,identifier,confidential,Directly identifies the person,Steward (review); Support,Everyone else: hidden
+customer_master,email,Y,contact,confidential,Direct identifier and contact channel (phishing risk if leaked),Steward (review); Support; Marketing (consented customers only),Analysts: c***@domain.fr
+customer_master,phone,Y,contact,confidential,Direct identifier and contact channel,Steward (review); Support,Everyone else: hidden
+customer_master,birth_date,Y,demographic,restricted,"Quasi-identifier: with postal code or city it singles out most people; with name and address = identity-theft set (CM 2 rule)",Steward (merge checks: a different birth date blocks a merge); Custodian,Analysts: birth decade (1990); everyone else hidden
+customer_master,address,Y,contact,confidential,Locates the person physically,Support (delivery); Steward (review),Everyone else: hidden
+customer_master,city,Y,demographic,internal,Quasi-identifier (harmless alone; identifying with birth date),Analysts; Support,Exports: only in groups of 5+ people
+customer_master,postal_code,Y,demographic,confidential,Strong quasi-identifier (a few hundred people per code),Support; Steward,Analysts and exports: 2-digit department
+customer_master,country,Y,demographic,internal,"About an identified person, so personal data; weak quasi-identifier (4 countries). (Data dictionary says N: to align with the Steward)",All internal roles,None needed
+customer_master,signup_date,Y,demographic,internal,"About an identified person, so personal data; low sensitivity. (Data dictionary says N: to align)",All internal roles,Exports: month or year only
+customer_master,marketing_consent,Y,technical,confidential,"Lawful basis for marketing (GDPR art. 6.1.a); after a merge 'false' wins, so consent is never upgraded",Marketing (as a filter); Owner; DPO,Never shown: used to filter the marketing audience
+customer_master,loyalty_tier,Y,demographic,internal,"About an identified person, hints at spending; weak quasi-identifier. (Data dictionary says N: to align)",Analysts; Marketing,None needed
+customer_master,source_customer_ids,Y,identifier,confidential,All accounts of one person: the key to answer an access or erasure request (find EVERY account),Custodian; Steward; DPO,Analysts: count only (record_count)
+customer_master,record_count,N,technical,internal,Number of merged accounts; says nothing about who the person is,All internal roles,None needed
+customer_master,review_status,N,technical,internal,Whether the group was reviewed / approved; governance metadata,All internal roles,None needed
+crosswalk,old_id,Y,identifier,confidential,Source account id,Custodian; Steward; DPO,Analysts: use master_id
+crosswalk,master_id,Y,identifier,confidential,Pseudonym of the person (see customer_master.master_id),Custodian; Steward; analysts (join key),None needed inside ShopFast
+field_provenance,value,Y,identifier,confidential,"Repeats every personal value of the master (names, emails, phones, birth dates): a second full copy of the identities. Provenance only needs rule + source ids, so this column is a data-minimisation issue and one more place to erase in a DSAR",Custodian; Steward (audit of a merge),Recommendation: drop the column and join to customer_master when needed
+merge_log,master_id / source_customer_ids,Y,identifier,confidential,"Ids only, by design (no name, email or phone); checked by src/check_no_pii.py",Custodian; Owner; DPO,None needed
