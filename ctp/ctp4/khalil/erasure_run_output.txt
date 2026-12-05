@@ -1,0 +1,30 @@
+BEGIN
+CREATE SCHEMA
+NOTICE:  schema "governance" already exists, skipping
+REVOKE
+CREATE TABLE
+CREATE TABLE
+NOTICE:  relation "pseudo_key" already exists, skipping
+INSERT 0 0
+CREATE TABLE
+CREATE TABLE
+INSERT 0 2
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+COMMIT
+                     object                      |  action   | rows_affected |  executed_by   |          executed_at          
+-------------------------------------------------+-----------+---------------+----------------+-------------------------------
+ governance.marketing_suppression                | SUPPRESS  |             1 | shopfast_admin | 2026-12-01 10:20:07.875443+00
+ raw.marketing_campaign_export                   | DELETE    |             1 | shopfast_admin | 2026-12-01 10:20:07.875443+00
+ raw.support_tickets                             | DELETE    |             2 | shopfast_admin | 2026-12-01 10:20:07.875443+00
+ raw.payments                                    | ANONYMISE |             9 | shopfast_admin | 2026-12-01 10:20:07.875443+00
+ raw.orders + raw.order_items + analytics.orders | KEEP      |             9 | shopfast_admin | 2026-12-01 10:20:07.875443+00
+ raw.customers                                   | ANONYMISE |             2 | shopfast_admin | 2026-12-01 10:20:07.875443+00
+ analytics.customers                             | ANONYMISE |             2 | shopfast_admin | 2026-12-01 10:20:07.875443+00
+(7 rows)
+

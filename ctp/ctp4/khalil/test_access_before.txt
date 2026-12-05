@@ -1,0 +1,11 @@
+FAIL  ana     Analyst reads masked customers                          -> permission denied for schema analytics
+PASS  ana     Analyst cannot read real emails                         -> permission denied for schema analytics
+PASS  ana     Analyst cannot read raw data                            -> permission denied for schema raw
+FAIL  mkt     Marketing reads its audience                            -> permission denied for schema analytics
+PASS  mkt     Marketing cannot read orders                            -> permission denied for schema analytics
+FAIL  ds      Data science reads pseudonymised features               -> permission denied for schema analytics
+PASS  ds      Data science has no customer view                       -> permission denied for schema analytics
+FAIL  sup_fr  Support FR query runs...                                -> permission denied for schema analytics
+PASS  sup_fr  Support FR cannot read emails                           -> permission denied for schema analytics
+
+ACCESS POLICY: SOME TESTS FAIL
