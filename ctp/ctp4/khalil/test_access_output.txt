@@ -1,0 +1,11 @@
+PASS  ana     Analyst reads masked customers                          -> (1233,)
+PASS  ana     Analyst cannot read real emails                         -> permission denied for table customers
+PASS  ana     Analyst cannot read raw data                            -> permission denied for schema raw
+PASS  mkt     Marketing reads its audience                            -> (838,)
+PASS  mkt     Marketing cannot read orders                            -> permission denied for table orders
+PASS  ds      Data science reads pseudonymised features               -> (1233,)
+PASS  ds      Data science has no customer view                       -> permission denied for view v_customers_masked
+PASS  sup_fr  Support FR query runs... ...but sees 0 non-French customers (RLS) -> (0,)
+PASS  sup_fr  Support FR cannot read emails                           -> permission denied for table customers
+
+ACCESS POLICY: ALL TESTS PASS

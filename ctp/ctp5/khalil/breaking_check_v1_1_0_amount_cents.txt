@@ -1,0 +1,50 @@
+### datacontract breaking payments.yaml payments_v1_1_0_amount_cents.yaml
+Perspective: consumer
+Summary
+[ 2 Info ]
+┌──────────┬─────────┬─────────────────────────────────────────┐
+│ Severity │ Change  │ Field                                   │
+├──────────┼─────────┼─────────────────────────────────────────┤
+│ INFO     │ Added   │ schema.payments.properties.amount_cents │
+│ INFO     │ Updated │ version                                 │
+└──────────┴─────────┴─────────────────────────────────────────┘
+
+Details
+┌──────────┬─────────┬───────────┬─────────────────────────────────────────────────────────────────┬───────────┬────────────────────────────────┬────────────────────────────────┐
+│ Severity │ Change  │ Direction │ Path                                                            │ Old Value │ New Value                      │ Message                        │
+├──────────┼─────────┼───────────┼─────────────────────────────────────────────────────────────────┼───────────┼────────────────────────────────┼────────────────────────────────┤
+│ INFO     │ Added   │ tightens  │ schema.payments.properties.amount_cents                         │           │                                │ Added property amount_cents    │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.description             │           │ NEW in 1.1.0 (optional) - the  │ Added contract at              │
+│          │         │           │                                                                 │           │ same amount in euro CENTS      │ schema.payments.properties.am… │
+│          │         │           │                                                                 │           │ (integer), filled next to      │                                │
+│          │         │           │                                                                 │           │ amount during the migration.   │                                │
+│          │         │           │                                                                 │           │ Must equal amount x 100.       │                                │
+│          │         │           │                                                                 │           │ Becomes the only amount field  │                                │
+│          │         │           │                                                                 │           │ in 2.0.0 (planned 1 Mar 2027). │                                │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.logicalType             │           │ integer                        │ Added type at                  │
+│          │         │           │                                                                 │           │                                │ schema.payments.properties.am… │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.quality                 │           │                                │ Added contract at              │
+│          │         │           │                                                                 │           │                                │ schema.payments.properties.am… │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.quality.[0]             │           │                                │ Added quality rule at          │
+│          │         │           │                                                                 │           │                                │ schema.payments.properties.am… │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.quality.[0].description │           │ When filled, amount_cents is   │ Added description of quality   │
+│          │         │           │                                                                 │           │ exactly amount x 100           │ rule '[0]' at                  │
+│          │         │           │                                                                 │           │                                │ schema.payments.properties.am… │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.quality.[0].mustBe      │           │ 0                              │ Added mustBe of quality rule   │
+│          │         │           │                                                                 │           │                                │ '[0]' at                       │
+│          │         │           │                                                                 │           │                                │ schema.payments.properties.am… │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.quality.[0].query       │           │ SELECT COUNT(*) FROM payments  │ Added query of quality rule    │
+│          │         │           │                                                                 │           │ WHERE amount_cents IS NOT NULL │ '[0]' at                       │
+│          │         │           │                                                                 │           │ AND amount_cents <>            │ schema.payments.properties.am… │
+│          │         │           │                                                                 │           │ CAST(ROUND(amount * 100) AS    │                                │
+│          │         │           │                                                                 │           │ INTEGER)                       │                                │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.quality.[0].type        │           │ sql                            │ Added type of quality rule     │
+│          │         │           │                                                                 │           │                                │ '[0]' at                       │
+│          │         │           │                                                                 │           │                                │ schema.payments.properties.am… │
+│ INFO     │ Added   │           │ schema.payments.properties.amount_cents.required                │           │ False                          │ Added requiredness at          │
+│          │         │           │                                                                 │           │                                │ schema.payments.properties.am… │
+│ INFO     │ Updated │ untested  │ version                                                         │ 1.0.0     │ 1.1.0                          │ Changed contract at version    │
+│          │         │           │                                                                 │           │                                │ from '1.0.0' to '1.1.0'        │
+└──────────┴─────────┴───────────┴─────────────────────────────────────────────────────────────────┴───────────┴────────────────────────────────┴────────────────────────────────┘
+
+exit code: 0

@@ -1,0 +1,18 @@
+dimension,rule_in_plain_words,column,how_you_measured_it,failing_rows,total_rows,score_pct,severity_high_medium_low,who_should_fix_owner_steward_custodian
+Completeness,Every customer has an email,email,email empty after trim,48,1241,96.1,medium,Owner - make email mandatory in the signup form
+Completeness,Every customer has a country,country,country empty,37,1241,97.0,medium,Owner - country is mandatory for delivery and VAT
+Uniqueness,customer_id is unique (no copied rows),customer_id,rows whose customer_id already appeared above,8,1241,99.4,high,Custodian - drop exact copies at ingestion
+Uniqueness,One account per person (email unique),email,rows sharing a lower-cased email with another row,120,1241,90.3,high,Steward - review / merge duplicates (golden record); Owner approves merges
+Validity,Email looks like an email,email,"regex ^[^@\s]+@[^@\s]+\.[a-zA-Z]{2,}$ on filled emails",19,1193,98.4,medium,Owner - validate the email in the signup form
+Validity,Loyalty tier is bronze / silver / gold / platinum,loyalty_tier,exact value not in the 4 allowed,13,1241,99.0,low,Custodian - lower-case + fix 'platinium' in transform
+Validity,French postal code has 5 digits,postal_code,French customers whose postal code is not 5 digits,48,723,93.4,medium,Custodian - restore the leading 0 lost by a spreadsheet export
+Consistency,Country is an ISO-2 code (FR DE ES BE),country,filled value not exactly FR / DE / ES / BE,299,1204,75.2,medium,Steward defines the mapping; Custodian applies it (18 spellings -> 4 codes)
+Consistency,Signup date written YYYY-MM-DD,signup_date,value not matching ^\d{4}-\d{2}-\d{2}$,303,1241,75.6,medium,Custodian - convert the 4 formats to ISO in transform
+Accuracy,Birth date is plausible (1906 .. 18 years before today),birth_date,parsed date before 1906-01-01 or after LAB_DATE - 18 years (or unreadable),10,1241,99.2,medium,Owner - age check at signup (selling to minors is a legal issue)
+Timeliness,Orders loaded within 24 h,orders.order_date,days between LAB_DATE and latest non-future order (2026-11-12); 1 failing check if > 1 day,1,1,0.0,high,Custodian - the daily load is stale: alert + freshness SLA in the contract
+Uniqueness,[orders] order_id is unique,orders.order_id,GX expect_column_values_to_be_unique,14,5207,99.7,critical,"Stop the load; Custodian dedupes at ingestion, Owner informed"
+Validity,[orders] Order's customer exists (foreign key),orders.customer_id,GX expect_column_values_to_be_in_set,14,5207,99.7,high,Load but quarantine orphan orders; Steward checks the source next morning
+Completeness,[orders] Order date is filled,orders.order_date,GX expect_column_values_to_not_be_null,11,5207,99.8,high,Quarantine; Owner fixes the order export
+Accuracy,[orders] No order dated in the future,orders.order_date_dt,GX expect_column_values_to_be_between,5,5207,99.9,high,Quarantine; Steward asks the source team (clock or typo)
+Validity,[orders] Status is one of the 5 agreed values,orders.status,GX expect_column_values_to_be_in_set,9,5207,99.8,medium,"Load; Custodian normalises case/spelling in transform, weekly report"
+Accuracy,"[orders] Order amount is > 0 and < 5,000 EUR",orders.total_amount_eur,GX expect_column_values_to_be_between,6,5207,99.9,critical,Stop the load (money); Custodian on call + Owner

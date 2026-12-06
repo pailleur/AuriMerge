@@ -1,0 +1,13 @@
+PASS  No email / full name / street left in any text column          hits=0
+PASS  No customer row with her first name + surname                  rows=0
+PASS  Namesakes untouched (other customers with her surname)         namesakes=2
+PASS  raw.customers: both accounts anonymised, consent = false       accounts=2
+PASS  analytics.customers: both accounts anonymised                  accounts=2
+PASS  raw.support_tickets: 0 rows left                               rows=0
+PASS  raw.marketing_campaign_export: 0 rows left                     rows=0
+PASS  Not in the marketing audience view                             
+PASS  Accounting kept: orders + payments, card_last4 removed         orders=9 payments=9 card_last4=0
+PASS  Presidio re-scan of everything linked to her accounts          texts=2 findings=0
+PASS  Audit log: one line per decision, executed_by recorded         lines=7 objects=7 by=shopfast_admin
+PASS  Audit log contains no personal data                            pii_hits=0
+ERASURE DSAR-2026-014: PROVEN

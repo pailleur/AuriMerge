@@ -1,0 +1,7 @@
+payments (history): 4902 rows, mean 235.92, median 184.31, max 1400.79
+  naive_payments  success=True  failed=[]
+  smart_payments  success=True  failed=[]
+payments_batch_2 (new): 600 rows, mean 18922.69, median 18488.50, max 37996.00
+  naive_payments  success=True  failed=[]
+  smart_payments  success=False  failed=['expect_column_values_to_be_between', 'expect_column_mean_to_be_between', 'expect_column_median_to_be_between']
+GOAL (history passes, batch_2 fails): REACHED

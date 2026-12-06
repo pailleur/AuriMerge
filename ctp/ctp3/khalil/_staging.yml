@@ -1,0 +1,187 @@
+version: 2
+
+# CTP 3 - Exercise 1: document and govern the staging models.
+# For each model: description, meta (owner, steward, domain, tier); for each column: description,
+# and for personal data: tags: ['pii'] + meta: {classification: confidential|restricted}.
+# owner = who DECIDES (Data Owner) · steward = who MAINTAINS · tier gold = certified, used by executives.
+
+models:
+  - name: stg_customers
+    description: "One row per customer account, cleaned from raw.customers (exact duplicate rows removed, ISO country codes, ISO dates). One real person may still have several accounts (about 60 share an email)."
+    meta:
+      owner: "Sara Martin (Head of Sales)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: customer
+      tier: gold
+    columns:
+      - name: customer_id
+        description: "Technical identifier of the customer account. One person may have several accounts (see duplicates)."
+        tags: ['pii']
+        meta: {classification: internal}
+        data_tests: [unique, not_null]
+      - name: first_name
+        description: "First name, trimmed, first letter upper case."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: last_name
+        description: "Last name, trimmed, first letter upper case."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: email
+        description: "Login email, trimmed and lower-cased."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: phone
+        description: "Phone number as typed by the customer (6 different formats, not standardised here). Empty for 30 accounts."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: birth_date
+        description: "Date of birth, parsed from 4 source formats (YYYY-MM-DD, DD/MM/YYYY, MM-DD-YYYY, YYYY/MM/DD). Quasi-identifier: with postal code or city it singles out most people."
+        tags: ['pii']
+        meta: {classification: restricted}
+      - name: city
+        description: "City of the postal address. Quasi-identifier (identifying together with birth date)."
+        tags: ['pii']
+        meta: {classification: internal}
+      - name: country_code
+        description: "Country of the customer, ISO 3166 alpha-2 (FR, DE, ES, BE), mapped from 17 spellings. Empty for 36 accounts."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['FR', 'DE', 'ES', 'BE']
+      - name: signup_date
+        description: "Date the account was created, parsed from 4 source formats to a DATE."
+      - name: has_marketing_consent
+        description: "True when the customer accepted marketing emails. Lawful basis for every campaign (GDPR art. 6.1.a): campaigns must filter on it."
+      - name: loyalty_tier
+        description: "Loyalty programme level, lower case; the typo 'platinium' is fixed."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['bronze', 'silver', 'gold', 'platinum']
+
+  - name: stg_orders
+    description: "One row per order placed on ShopFast (web, mobile app or marketplace). Duplicate order_ids are removed (first occurrence kept)."
+    meta:
+      owner: "Sara Martin (Head of Sales)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: sales
+      tier: gold
+    columns:
+      - name: order_id
+        description: "Identifier of the order, unique after removing 7 duplicated rows."
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: "Account that placed the order (link to stg_customers). 14 orders point to an account that does not exist (orphans)."
+        tags: ['pii']
+        meta: {classification: internal}
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+              config:
+                severity: warn   # known issue: 14 orphan orders, quarantined and reported, not a build blocker
+      - name: order_date
+        description: "Date the order was placed (DATE). Empty for 11 orders; 5 orders are dated in the future (source error)."
+      - name: status
+        description: "Order life cycle, lower case: pending, shipped, delivered, cancelled, returned ('canceled' and upper-case spellings normalised)."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['pending', 'shipped', 'delivered', 'cancelled', 'returned']
+      - name: channel
+        description: "Sales channel: web, mobile_app or marketplace."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['web', 'mobile_app', 'marketplace']
+      - name: shipping_country
+        description: "Delivery country, ISO alpha-2 (FR, BE, DE, ES). Decides the VAT rate of the order."
+      - name: total_amount_eur
+        description: "Total paid for the order in EUROS with 2 decimals, VAT included, shipping included, before refunds (= gross revenue). 6 orders have an amount <= 0."
+
+  - name: stg_order_items
+    description: "One row per product line of an order."
+    meta:
+      owner: "Sara Martin (Head of Sales)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: sales
+      tier: silver
+    columns:
+      - name: order_item_id
+        description: "Identifier of the order line."
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: "Order the line belongs to (link to stg_orders)."
+      - name: product_id
+        description: "Product sold on this line (link to stg_products)."
+      - name: quantity
+        description: "Number of units of the product on this line."
+      - name: unit_price_eur
+        description: "Price of one unit in EUROS with 2 decimals, VAT included, at the time of the order."
+
+  - name: stg_payments
+    description: "One row per payment event from the payment provider (captured or refunded). Amounts are in EUROS, never cents."
+    meta:
+      owner: "Paul Girard (Head of Finance)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: finance
+      tier: gold
+    columns:
+      - name: payment_id
+        description: "Identifier of the payment event."
+        data_tests: [unique, not_null]
+      - name: order_id
+        description: "Order paid or refunded (link to stg_orders). One order can have a capture and a refund."
+      - name: payment_date
+        description: "Date the money moved (DATE)."
+      - name: method
+        description: "Payment method: card, paypal, apple_pay or bank_transfer."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['card', 'paypal', 'apple_pay', 'bank_transfer']
+      - name: amount
+        description: "Amount of the payment event in EUROS with 2 decimals - NOT cents (the cents incident). Always positive: a refund is a positive amount with payment_status = refunded. Normal range 13.70 to 1,400.79 EUR."
+      - name: currency
+        description: "ISO 4217 currency code; always EUR."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['EUR']
+      - name: card_last4
+        description: "Last 4 digits of the card used. Filled for only 60% of payments, across all methods: not reliable."
+        tags: ['pii']
+        meta: {classification: confidential}
+      - name: payment_status
+        description: "captured = money received; refunded = money sent back to the customer."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['captured', 'refunded']
+
+  - name: stg_products
+    description: "Product catalogue with list prices."
+    meta:
+      owner: "Head of Merchandising (to be named)"
+      steward: "Karim Benali (Analytics Engineer)"
+      domain: product
+      tier: silver
+    columns:
+      - name: product_id
+        description: "Identifier of the product."
+        data_tests: [unique, not_null]
+      - name: sku
+        description: "Stock keeping unit code (SF-<category>-<number>)."
+      - name: product_name
+        description: "Commercial name shown on the website."
+      - name: category
+        description: "Product category, first letter upper case."
+      - name: list_price_eur
+        description: "Current list price in EUROS with 2 decimals, VAT included."
+      - name: supplier
+        description: "Company supplying the product."
+      - name: is_active
+        description: "True when the product is currently sold."
