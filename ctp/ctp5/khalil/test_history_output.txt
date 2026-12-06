@@ -1,0 +1,31 @@
+Testing submission/payments.yaml
+Server: history (type=local, format=csv, path=../shopfast-kit/data/payments.csv)
+┌────────┬──────────────────────────────────────────────────────────────────────────────────────────────────────┬──────────────┬─────────┐
+│ Result │ Check                                                                                                │ Field        │ Details │
+├────────┼──────────────────────────────────────────────────────────────────────────────────────────────────────┼──────────────┼─────────┤
+│ passed │ Check that model payments has row_count > 100                                                        │              │         │
+│ passed │ Check that field 'amount' is present                                                                 │ amount       │         │
+│ passed │ Check that field amount has no missing values                                                        │ amount       │         │
+│ passed │ No single payment above 2,000 EUR or at or below 0 (history max is 1,400.79; a value in cents is     │ amount       │         │
+│        │ 100x too big)                                                                                        │              │         │
+│ passed │ Average payment stays in the historical range (history mean is about 236 EUR); catches a unit change │ amount       │         │
+│        │ even on part of the rows                                                                             │              │         │
+│ passed │ Check that field 'card_last4' is present                                                             │ card_last4   │         │
+│ passed │ Check that field 'currency' is present                                                               │ currency     │         │
+│ passed │ Check that field currency has no missing values                                                      │ currency     │         │
+│ passed │ Check that field currency has invalid_count = 0                                                      │ currency     │         │
+│ passed │ Check that field 'method' is present                                                                 │ method       │         │
+│ passed │ Check that field method has no missing values                                                        │ method       │         │
+│ passed │ Check that field method has invalid_count = 0                                                        │ method       │         │
+│ passed │ Check that field 'order_id' is present                                                               │ order_id     │         │
+│ passed │ Check that field order_id has no missing values                                                      │ order_id     │         │
+│ passed │ Check that field 'payment_date' is present                                                           │ payment_date │         │
+│ passed │ Check that field payment_date has no missing values                                                  │ payment_date │         │
+│ passed │ Check that field 'payment_id' is present                                                             │ payment_id   │         │
+│ passed │ Check that field payment_id has no missing values                                                    │ payment_id   │         │
+│ passed │ Check that unique field payment_id has no duplicate values                                           │ payment_id   │         │
+│ passed │ Check that field 'status' is present                                                                 │ status       │         │
+│ passed │ Check that field status has no missing values                                                        │ status       │         │
+│ passed │ Check that field status has invalid_count = 0                                                        │ status       │         │
+└────────┴──────────────────────────────────────────────────────────────────────────────────────────────────────┴──────────────┴─────────┘
+🟢 Data contract is valid. Ran 22 checks. Took 3.136525 seconds.
