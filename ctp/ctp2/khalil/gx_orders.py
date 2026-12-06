@@ -88,7 +88,7 @@ for run in result.run_results.values():
                          "total_rows": len(orders), "score_pct": round(100 * (1 - unexpected / len(orders)), 1),
                          "severity_high_medium_low": sev, "who_should_fix_owner_steward_custodian": action})
 
-card = pd.read_csv("quality_scorecard.csv")                          # written by profile_customers.py
+card = pd.read_csv("quality_scorecard.csv")                          # produced by profile_customers.py
 card = card[~card["rule_in_plain_words"].str.startswith("[orders]")]  # re-runnable
 pd.concat([card, pd.DataFrame(rows)]).to_csv("quality_scorecard.csv", index=False)
 print(f"\n{len(rows)} failing order rules added to quality_scorecard.csv")

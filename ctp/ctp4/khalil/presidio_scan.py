@@ -48,7 +48,7 @@ analyzer.registry.add_recognizer(signature)
 
 # TODO 4 - tune the entities PER COLUMN.
 # message: customers write order numbers (702536) that DATE_TIME flags as dates -> 0/18 real. Drop DATE_TIME here.
-# agent_notes: DATE_TIME hits are birth dates written by agents ("Customer born 1949-05-28") -> keep it.
+# agent_notes: DATE_TIME hits are birth dates typed by support agents ("Customer born 1949-05-28") -> keep it.
 ENTITIES = {
     "message": ["PERSON", "EMAIL_ADDRESS", "PHONE_NUMBER", "IBAN_CODE", "CREDIT_CARD", "LOCATION", "STREET_ADDRESS"],
     "agent_notes": ["DATE_TIME", "PERSON", "PHONE_NUMBER", "EMAIL_ADDRESS"],
