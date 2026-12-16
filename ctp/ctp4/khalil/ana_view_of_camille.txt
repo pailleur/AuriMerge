@@ -1,0 +1,23 @@
+== Ex 2 step 5: connected as ana (analyst) ==
+ customer_id | first_initial |  email_masked  | country_code | loyalty_tier | birth_decade 
+-------------+---------------+----------------+--------------+--------------+--------------
+       10423 | C.            | c***@orange.fr | FR           | gold         |         1990
+       11233 | C.            | c***@orange.fr | FR           | gold         |         1990
+(2 rows)
+
+ customer_id | orders | first_order | last_order | total_eur 
+-------------+--------+-------------+------------+-----------
+       11233 |      2 | 2025-03-04  | 2026-06-27 |    282.56
+       10423 |      7 | 2025-02-15  | 2026-10-20 |   1785.47
+(2 rows)
+
+== sanity: sup_fr sees French customers ==
+717
+
+== Answer: what can an analyst still learn about Camille (10423)? ==
+Masking hides her name and email, but she is NOT anonymous:
+- customer_id is a stable key: it links her to all 9 orders, with dates and amounts (1,785.47 EUR + 282.56 EUR).
+- first initial + email domain + country + loyalty tier + birth decade are quasi-identifiers: anyone who knows
+  "Camille, born in the 1990s, gold customer, orange.fr email" can single her out.
+- Her two accounts (10423 and 11233) look identical even masked, so they are easy to link.
+=> The analyst view is pseudonymised data, still personal data under GDPR (minimised, not anonymous).

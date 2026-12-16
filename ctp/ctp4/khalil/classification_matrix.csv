@@ -1,0 +1,17 @@
+table,column,personal_data_Y_N,category_identifier_contact_demographic_financial_freetext_none,classification_public_internal_confidential_restricted,why,who_may_see_it_in_clear,masking_rule_for_others
+customers,customer_id,Y,identifier,internal,Pseudonymous key: links every table to one person (orders payments tickets) but reveals nothing alone,Analyst; Support; Custodian,Data science: salted HMAC hash; Marketing: not needed (hide)
+customers,first_name,Y,identifier,confidential,Directly identifies a person together with last_name,Support; Marketing (consented audience only),Analyst: first initial only (C.); others: hide
+customers,last_name,Y,identifier,confidential,Directly identifies a person,Support,Everyone else: hide
+customers,email,Y,contact,confidential,Direct identifier and contact channel; used for phishing if leaked,Marketing (consented only); Support,Analyst: c***@orange.fr (keep domain for stats); Data science: hide
+customers,phone,Y,contact,confidential,Direct identifier and contact channel,Support (own country only),Everyone else: hide
+customers,birth_date,Y,demographic,restricted,Quasi-identifier: with postal code it singles out most people; with name + address in the same table it is the classic identity-theft combination (CM 2 sensitivity rule),Custodian only (age checks),Analyst: birth decade (1960s); Data science: age band; others: hide
+customers,address,Y,contact,confidential,Locates the person physically,Support (delivery problems),Everyone else: hide
+customers,city,Y,demographic,internal,Quasi-identifier: harmless alone but identifying with birth date and tier,Analyst; Support,Keep for stats only in groups >= 5 people
+customers,postal_code,Y,demographic,confidential,Strong quasi-identifier (a few hundred people per code),Support,Analyst / exports: 2-digit department
+customers,country,Y,demographic,internal,Weak quasi-identifier (4 countries),All internal roles,None needed
+customers,marketing_consent,Y,none,internal,Records the lawful basis for marketing (GDPR art. 6.1.a); must be respected by every campaign,Marketing; DPO; Custodian,None needed (filter on it instead of showing it)
+customers,loyalty_tier,Y,demographic,internal,Linked to a person; weak quasi-identifier and hints at spending,Analyst; Marketing,None needed
+payments,card_last4,Y,financial,confidential,Partial card number: not a full card (PCI allows showing last 4) but financial data linked to a person,Support (to identify a payment); Finance,Everyone else: hide
+payments,amount,Y,financial,confidential,Linked to an order and so to an identifiable customer; reveals spending,Finance; Analyst,Data science: allowed as a feature under the pseudonymised id; exports: aggregates only
+support_tickets,message,Y,freetext,restricted,Presidio scan found IBANs + names + phones + emails + home addresses typed by customers. One IBAN makes the column restricted,Support agent handling the ticket,Everyone else: Presidio-redacted text (<IBAN_CODE> <PHONE_NUMBER> <EMAIL_ADDRESS> <PERSON>)
+support_tickets,agent_notes,Y,freetext,restricted,Agents write birth dates and identity checks (Customer born 1949-05-28 verified identity) = demographic data in free text,Support agent handling the ticket,Everyone else: Presidio-redacted text; agents trained not to write PII in notes

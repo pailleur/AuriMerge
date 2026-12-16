@@ -1,0 +1,10 @@
+               t                | count 
+--------------------------------+-------
+ raw.customers                  |     2
+ raw.orders                     |     9
+ raw.payments (with card_last4) |     5
+ raw.support_tickets            |     2
+ raw.marketing_campaign_export  |     1
+ analytics.v_marketing_audience |     2
+(6 rows)
+
